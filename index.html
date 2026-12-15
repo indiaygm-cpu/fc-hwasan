@@ -77,7 +77,7 @@ table.st{border-collapse:collapse;width:100%;min-width:380px;font-size:13px}
 .badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--lava);color:#fff;margin-left:4px}
 
 /* 경기 탭 */
-.pills{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
+.pills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
 .pill{min-height:50px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:700;cursor:pointer;padding:2px}
 .pill small{display:block;font-weight:500;font-size:11px;color:var(--slate)}
 .pill.done{background:var(--pitch);border-color:var(--pitch);color:#fff}
@@ -169,7 +169,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const hm = iso => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const MAX = 30, NM = 5, FIELD = 10;
+const MAX = 30, NM = 4, FIELD = 10;
 
 async function sha(s){
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SALT + s));
@@ -426,7 +426,7 @@ function exportXlsx(){
   const dates = Object.keys(LOG).filter(d => d.startsWith(year)).sort();
   if(!dates.length) return toast('저장할 출석 기록이 아직 없어요');
   const label = {O:'출전', G:'GK', '':''};
-  const head = ['날짜','이름','등록시각','출전횟수','GK횟수','퇴장시각','1경기','2경기','3경기','4경기','5경기'];
+  const head = ['날짜','이름','등록시각','출전횟수','GK횟수','퇴장시각','1경기','2경기','3경기','4경기'];
   const rows = [head];
   const agg = {};
   dates.forEach(d => LOG[d].forEach(r => {
@@ -437,7 +437,7 @@ function exportXlsx(){
   const sum = [['이름','출석일수','총 출전','GK 횟수','마지막 출석일']];
   Object.keys(agg).sort((a,b) => agg[b].days - agg[a].days || a.localeCompare(b,'ko')).forEach(n => sum.push([n, agg[n].days, agg[n].p, agg[n].g, agg[n].last]));
   const wb = XLSX.utils.book_new();
-  const w1 = XLSX.utils.aoa_to_sheet(rows); w1['!cols'] = [{wch:12},{wch:12},{wch:10},{wch:9},{wch:8},{wch:10},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8}];
+  const w1 = XLSX.utils.aoa_to_sheet(rows); w1['!cols'] = [{wch:12},{wch:12},{wch:10},{wch:9},{wch:8},{wch:10},{wch:8},{wch:8},{wch:8},{wch:8}];
   const w2 = XLSX.utils.aoa_to_sheet(sum); w2['!cols'] = [{wch:12},{wch:10},{wch:9},{wch:9},{wch:14}];
   XLSX.utils.book_append_sheet(wb, w1, '출석부');
   XLSX.utils.book_append_sheet(wb, w2, `${year} 출석 요약`);
@@ -458,7 +458,7 @@ function importXlsx(file){
         const d = String(r['날짜']).trim(); const n = String(r['이름']).trim();
         if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || !n) return;
         (got[d] = got[d] || []).push({n, r:String(r['등록시각']||''), p:+r['출전횟수']||0, g:+r['GK횟수']||0, l:String(r['퇴장시각']||''),
-          m:[1,2,3,4,5].map(k => inv[String(r[k+'경기']).trim()] || '')});
+          m:[1,2,3,4].map(k => inv[String(r[k+'경기']).trim()] || '')});
       });
       let add = 0, skip = 0;
       Object.keys(got).forEach(d => { if(LOG[d]) skip++; else { LOG[d] = got[d]; add++; } });
