@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="화산FC">
+<meta name="theme-color" content="#1B2226">
+<title>화산FC 경기 운영</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ash:#E9ECEE; --paper:#F7F8F9; --basalt:#1B2226; --slate:#5B676E; --line:#C7CED2;
+  --lava:#E0401F; --lava-d:#B92F13; --pitch:#1F7A4D; --pitch-bg:#DDEFE5;
+  --font:"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --display:"Black Han Sans","Noto Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ash);color:var(--basalt);font-family:var(--font);font-size:15px;line-height:1.5}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* 잠금 화면 */
+#gate{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:var(--basalt);color:#fff;text-align:center}
+#gate .mark{width:64px;height:64px}
+#gate h1{font-family:var(--display);font-weight:400;font-size:44px;margin:12px 0 2px;letter-spacing:1px}
+#gate p{margin:0 0 22px;color:#AEB8BD}
+#gate form{display:flex;flex-direction:column;gap:10px;width:100%;max-width:300px}
+#gate input{height:48px;border-radius:10px;border:2px solid #3A464D;background:#232C31;color:#fff;padding:0 14px;font-size:16px;text-align:center}
+#gate input:focus{outline:none;border-color:var(--lava)}
+#gate .err{color:#FF8D74;min-height:22px;margin:8px 0 0;font-size:14px}
+#gate .credit{margin-top:36px;color:#8A969C;font-size:13px}
+
+/* 앱 */
+.top{background:var(--basalt);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px}
+.top .in{max-width:620px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.top svg{width:34px;height:34px;flex:none}
+.top h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;line-height:1}
+.top .sub{font-size:12px;color:#AEB8BD;margin-top:3px}
+.top .date{margin-left:auto;text-align:right;font-size:13px;color:#DCE2E5}
+main{max-width:620px;margin:0 auto;padding:16px 14px calc(150px + env(safe-area-inset-bottom))}
+h2{font-size:17px;margin:22px 0 8px}
+h2:first-child{margin-top:4px}
+.hint{color:var(--slate);font-size:13px;margin:6px 0 10px}
+.empty{padding:26px 10px;text-align:center;color:var(--slate);border:1.5px dashed var(--line);border-radius:10px}
+
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--basalt);background:transparent;font-weight:700;cursor:pointer}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--lava);border-color:var(--lava);color:#fff}
+.btn.primary:active{background:var(--lava-d)}
+.btn.danger{background:#fff;border-color:var(--lava);color:var(--lava-d)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn:focus-visible,input:focus-visible,.pill:focus-visible,.tabbar button:focus-visible{outline:3px solid #2F6FED;outline-offset:2px}
+.reg{display:flex;gap:8px}
+.reg input{flex:1;min-width:0;height:46px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;background:#fff;font-size:16px}
+.reg input:focus{outline:none;border-color:var(--basalt)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+/* 표 */
+.tw{overflow-x:auto;background:#fff;border:1.5px solid var(--line);border-radius:10px}
+table.st{border-collapse:collapse;width:100%;min-width:380px;font-size:13px}
+.st th{background:var(--basalt);color:#fff;font-weight:500;padding:8px 4px;text-align:center;white-space:nowrap;font-size:12px}
+.st td{padding:6px 4px;text-align:center;border-top:1px solid #E3E7E9;white-space:nowrap}
+.st td.nm,.st th.nm{text-align:left;padding-left:8px;white-space:normal}
+.st td.nm{font-weight:700;font-size:14px}
+.st td.mut{color:var(--slate)}
+.st tr.gone td.nm .n{text-decoration:line-through;color:var(--slate)}
+.st .tot{font-weight:700}
+.st .ck{color:var(--pitch);font-weight:700;background:var(--pitch-bg)}
+.st .gkc{color:#fff;background:var(--lava);font-weight:700;font-size:11px}
+.edit{border:0;background:none;color:var(--slate);padding:4px 6px;cursor:pointer;font-size:12px;text-decoration:underline}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--lava);color:#fff;margin-left:4px}
+
+/* 경기 탭 */
+.pills{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
+.pill{min-height:50px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:700;cursor:pointer;padding:2px}
+.pill small{display:block;font-weight:500;font-size:11px;color:var(--slate)}
+.pill.done{background:var(--pitch);border-color:var(--pitch);color:#fff}
+.pill.done small{color:#CFEBDB}
+.pill.sel{border-color:var(--basalt);box-shadow:0 0 0 2px var(--basalt)}
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mh h2{margin:0}
+.state{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:#fff;border:1.5px solid var(--line);color:var(--slate)}
+.state.ok{background:var(--pitch-bg);border-color:var(--pitch);color:var(--pitch)}
+ul.lu{list-style:none;margin:0;padding:0;background:#fff;border:1.5px solid var(--line);border-radius:10px}
+ul.lu li{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:54px}
+ul.lu li+li{border-top:1px solid #E3E7E9}
+ul.lu li.gkrow{background:#FCEEEA;border-radius:9px 9px 0 0}
+.chip{flex:none;width:38px;text-align:center;font-size:11px;font-weight:700;border-radius:6px;padding:2px 0;background:var(--ash);color:var(--slate)}
+.chip.gk{background:var(--lava);color:#fff}
+.who{flex:1;min-width:0}
+.who b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who span{font-size:12px;color:var(--slate)}
+.who.none b{color:var(--slate);font-weight:500}
+.go{margin-top:14px}
+.go .btn{width:100%;min-height:54px;font-size:17px}
+.why{margin:8px 2px 0;font-size:13px;color:var(--slate);text-align:center}
+.undo{display:block;margin:10px auto 0;border:0;background:none;color:var(--slate);text-decoration:underline;font-size:13px;cursor:pointer;min-height:36px}
+
+/* 탭바 */
+.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1.5px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabbar button{flex:1;min-height:56px;border:0;background:none;font-weight:700;color:var(--slate);cursor:pointer;border-top:4px solid transparent}
+.tabbar button.on{color:var(--basalt);border-top-color:var(--lava)}
+.credit{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));text-align:center;font-size:12px;color:var(--slate);padding:4px;background:linear-gradient(to top,var(--ash) 60%,transparent);pointer-events:none;z-index:4}
+
+/* 모달/토스트 */
+#modal{position:fixed;inset:0;background:rgba(27,34,38,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px}
+.mbox{background:#fff;border-radius:14px;width:100%;max-width:440px;padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+.mbox h3{margin:0 0 6px;font-size:18px}
+.mbox p{margin:0 0 14px;color:var(--slate)}
+.mbox input{width:100%;height:46px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;margin-bottom:14px}
+.mbtn{display:flex;gap:8px}
+.mbtn .btn{flex:1}
+.pick{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.pick button{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-weight:700;cursor:pointer;text-align:left}
+.pick button span{font-weight:400;color:var(--slate);font-size:13px}
+.pick button:active{background:var(--ash)}
+#toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--basalt);color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+@media (min-width:640px){#modal{align-items:center}}
+@media (prefers-reduced-motion:no-preference){.pill,.btn{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+
+<!-- 잠금 화면 -->
+<div id="gate" hidden>
+  <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M4 56 L26 18 L34 30 L40 22 L60 56 Z" fill="#E0401F"/><path d="M26 18 L22 8 M30 16 L34 6 M22 18 L14 12" stroke="#E0401F" stroke-width="3" stroke-linecap="round"/><path d="M26 18 L34 30 L28 34 L22 26 Z" fill="#B92F13"/></svg>
+  <h1>화산FC</h1>
+  <p>경기 운영 시스템</p>
+  <form id="gateForm" autocomplete="off">
+    <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호">
+    <button class="btn primary" type="submit">입장</button>
+  </form>
+  <div class="err" id="gateErr" role="alert"></div>
+  <div class="credit">화산FC 감독 양경민 제작</div>
+</div>
+
+<!-- 앱 -->
+<div id="app" hidden>
+  <header class="top"><div class="in">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 56 L26 18 L34 30 L40 22 L60 56 Z" fill="#E0401F"/><path d="M26 18 L22 8 M30 16 L34 6 M22 18 L14 12" stroke="#E0401F" stroke-width="3" stroke-linecap="round"/></svg>
+    <div><h1>화산FC</h1><div class="sub">화산FC 감독 양경민 제작</div></div>
+    <div class="date" id="dateLbl"></div>
+  </div></header>
+  <main id="view"></main>
+  <div class="credit">화산FC 감독 양경민 제작</div>
+  <nav class="tabbar" aria-label="메뉴">
+    <button data-tab="reg" class="on">선수 등록</button>
+    <button data-tab="match">경기 명단</button>
+  </nav>
+</div>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+
+<script>
+/* ===== 비밀번호 설정 =====
+   비밀번호를 바꾸려면 make-password.html 을 열어 새 해시를 만든 뒤 아래 PASS_HASH 값을 바꿔 주세요.
+   (기본 비밀번호: hwasan2026) */
+const SALT = 'hwasanfc|';
+const PASS_HASH = '6604dd51f3aee51a266954ed24d31494dc7e8b0fcc774e6da5436896b6879f53';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm = iso => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const MAX = 30, NM = 5, FIELD = 10;
+
+async function sha(s){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SALT + s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+
+/* ===== 저장소 ===== */
+const KEY = 'hwasanfc.v1', LOGKEY = 'hwasanfc.log.v1', AUTHKEY = 'hwasanfc.auth';
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast('저장 공간이 부족하거나 사용할 수 없습니다'); } }
+};
+const emptyMatch = () => ({confirmed:false, gk:null, locks:Array(FIELD).fill(null), lineup:Array(FIELD).fill(null)});
+const fresh = () => ({date:ymd(new Date()), seq:0, players:[], matches:Array.from({length:NM}, emptyMatch)});
+let S = store.get(KEY);
+if(!S || !Array.isArray(S.players) || !Array.isArray(S.matches) || S.matches.length !== NM) S = fresh();
+let LOG = store.get(LOGKEY) || {};
+const ui = {tab:'reg', match:0};
+
+const byId = id => S.players.find(p => p.id === id);
+const isGone = p => !!p.leftAt;
+
+/* 출전 집계 (확정된 경기만) */
+const total = p => S.matches.filter(m => m.confirmed && m.lineup.includes(p.id)).length;
+const gkCount = p => S.matches.filter(m => m.confirmed && m.gk === p.id).length;
+const mark = (p, j) => { const m = S.matches[j]; if(!m.confirmed) return ''; if(m.gk === p.id) return 'G'; return m.lineup.includes(p.id) ? 'O' : ''; };
+
+/* ===== 명단 자동 구성 =====
+   확정되지 않은 경기마다: 직접 지정한 칸(locks)을 먼저 채우고,
+   남은 칸은 (출전 횟수 적은 순 → 등록 빠른 순)으로 채움.
+   앞 경기의 구성(확정/미확정 모두)이 다음 경기의 출전 횟수에 반영됨. */
+function rebuild(){
+  const cnt = {}; S.players.forEach(p => cnt[p.id] = 0);
+  S.matches.forEach(m => {
+    if(m.confirmed){ m.lineup.forEach(id => { if(id) cnt[id]++; }); return; }
+    const ok = id => { const p = byId(id); return p && !p.leftAt; };
+    if(m.gk && !ok(m.gk)) m.gk = null;
+    const used = new Set(); if(m.gk) used.add(m.gk);
+    const line = Array(FIELD).fill(null);
+    for(let s = 0; s < FIELD; s++){
+      const id = m.locks[s];
+      if(id && ok(id) && !used.has(id)){ line[s] = id; used.add(id); } else m.locks[s] = null;
+    }
+    const cand = S.players.filter(p => !p.leftAt && !used.has(p.id)).sort((a,b) => cnt[a.id]-cnt[b.id] || a.seq-b.seq);
+    let k = 0;
+    for(let s = 0; s < FIELD; s++){ if(!line[s] && k < cand.length) line[s] = cand[k++].id; }
+    m.lineup = line;
+    line.forEach(id => { if(id) cnt[id]++; });
+  });
+}
+
+/* ===== 연간 출석 기록(엑셀용) ===== */
+function syncLog(){
+  if(!S.players.length) return;
+  LOG[S.date] = S.players.map(p => ({
+    n:p.name, r:hm(p.regAt), p:total(p), g:gkCount(p), l:p.leftAt ? hm(p.leftAt) : '',
+    m:S.matches.map((_, j) => mark(p, j))
+  }));
+  store.set(LOGKEY, LOG);
+}
+function commit(){ rebuild(); store.set(KEY, S); syncLog(); render(); }
+
+/* ===== 팝업 ===== */
+function openModal(html, bind){
+  return new Promise(res => {
+    const el = $('#modal');
+    el.innerHTML = `<div class="mbox" role="dialog" aria-modal="true">${html}</div>`;
+    el.hidden = false;
+    const close = v => { el.hidden = true; el.innerHTML = ''; res(v); };
+    bind(el, close);
+    el.onclick = e => { if(e.target === el) close(null); };
+  });
+}
+const confirmBox = (title, body, ok='확인', danger=false) => openModal(
+  `<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="mbtn"><button class="btn" data-v="0">취소</button><button class="btn ${danger?'danger':'primary'}" data-v="1">${esc(ok)}</button></div>`,
+  (el, close) => el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => close(b.dataset.v === '1'))
+).then(v => v === true);
+const inputBox = (title, val='', ph='') => openModal(
+  `<h3>${esc(title)}</h3><input id="mIn" maxlength="12" value="${esc(val)}" placeholder="${esc(ph)}"><div class="mbtn"><button class="btn" data-v="0">취소</button><button class="btn primary" data-v="1">저장</button></div>`,
+  (el, close) => {
+    const i = el.querySelector('#mIn'); setTimeout(() => { i.focus(); i.select(); }, 30);
+    i.onkeydown = e => { if(e.key === 'Enter') close(i.value); };
+    el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => close(b.dataset.v === '1' ? i.value : null));
+  });
+const pickBox = (title, items, note='') => openModal(
+  `<h3>${esc(title)}</h3>${note ? `<p>${esc(note)}</p>` : ''}<div class="pick">${items.map(it => `<button data-id="${esc(it.id)}">${esc(it.label)}<span>${esc(it.sub||'')}</span></button>`).join('')}</div><div class="mbtn"><button class="btn" data-id="">닫기</button></div>`,
+  (el, close) => el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => close(b.dataset.id || null)));
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+
+/* ===== 화면 ===== */
+function statusTable(withEdit){
+  const heads = Array.from({length:NM}, (_, j) => `<th>${j+1}경기</th>`).join('');
+  const rows = S.players.map(p => {
+    const cells = Array.from({length:NM}, (_, j) => {
+      const v = mark(p, j);
+      return v === 'O' ? '<td class="ck">✓</td>' : v === 'G' ? '<td class="gkc">GK</td>' : '<td></td>';
+    }).join('');
+    const extra = withEdit
+      ? `<button class="edit" data-act="rename" data-id="${p.id}" aria-label="${esc(p.name)} 이름 수정">수정</button>${isGone(p) ? `<button class="edit" data-act="return" data-id="${p.id}">복귀</button>` : ''}`
+      : '';
+    return `<tr class="${isGone(p)?'gone':''}"><td class="mut">${p.seq}</td><td class="nm"><span class="n">${esc(p.name)}</span>${isGone(p) ? `<span class="badge">퇴장 ${hm(p.leftAt)}</span>` : ''}${extra}</td><td class="mut">${hm(p.regAt)}</td><td class="tot">${total(p)}</td>${cells}</tr>`;
+  }).join('');
+  return `<div class="tw"><table class="st"><thead><tr><th>#</th><th class="nm">이름</th><th>등록시각</th><th>총 출전</th>${heads}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function viewReg(){
+  const n = S.players.length;
+  const year = S.date.slice(0,4);
+  const days = Object.keys(LOG).filter(d => d.startsWith(year)).length;
+  return `
+  <h2>선수 등록</h2>
+  <div class="reg"><input id="nameIn" maxlength="12" placeholder="선수 이름" autocomplete="off" aria-label="선수 이름"><button class="btn primary" data-act="add">등록</button></div>
+  <p class="hint">${n}/${MAX}명 등록 · 등록한 순서대로 번호가 붙고, 경기 명단에 우선 반영됩니다.</p>
+  ${n ? statusTable(true) : '<div class="empty">아직 등록된 선수가 없습니다.<br>이름을 입력하고 등록해 주세요.</div>'}
+  <div class="actions">
+    <button class="btn" data-act="leave" ${n ? '' : 'disabled'}>선수 퇴장</button>
+    <button class="btn danger" data-act="newday" ${n ? '' : 'disabled'}>새 경기일 시작</button>
+  </div>
+  <h2>출석 기록 (엑셀)</h2>
+  <p class="hint">선수 이름과 날짜가 이 기기에 자동으로 쌓입니다. 올해 ${days}일 기록됨. 엑셀로 저장해 두고, 다른 기기에서는 불러오기로 합칠 수 있어요.</p>
+  <div class="actions">
+    <button class="btn primary" data-act="xlsx">엑셀로 저장</button>
+    <button class="btn" data-act="import">엑셀 불러오기</button>
+    <input type="file" id="xfile" accept=".xlsx,.xls" hidden>
+  </div>`;
+}
+
+function viewMatch(){
+  const i = ui.match, m = S.matches[i];
+  const prevOk = i === 0 || S.matches[i-1].confirmed;
+  const pills = S.matches.map((x, j) => `<button class="pill ${x.confirmed?'done':''} ${j===i?'sel':''}" data-act="sel" data-i="${j}">${j+1}경기<small>${x.confirmed ? '완료' : '대기'}</small></button>`).join('');
+  const gp = m.gk ? byId(m.gk) : null;
+  const gkRow = `<li class="gkrow"><span class="chip gk">GK</span><div class="who ${gp?'':'none'}"><b>${gp ? esc(gp.name) : 'GK를 선택하세요'}</b><span>GK는 출전 횟수에 포함되지 않아요</span></div>${m.confirmed ? '' : `<button class="btn sm" data-act="gk">${gp ? '변경' : '선택'}</button>`}</li>`;
+  const rows = m.lineup.map((id, s) => {
+    const p = id ? byId(id) : null;
+    return `<li><span class="chip">선수</span><div class="who ${p?'':'none'}"><b>${p ? esc(p.name) : '비어 있음'}</b><span>${p ? `지금까지 ${total(p)}경기 출전` : '등록 선수가 부족합니다'}</span></div>${m.confirmed ? '' : `<button class="btn sm" data-act="chg" data-s="${s}">변경</button>`}</li>`;
+  }).join('');
+  const filled = m.lineup.filter(Boolean).length + (m.gk ? 1 : 0);
+  let go = '';
+  if(m.confirmed){
+    const last = S.matches.map(x => x.confirmed).lastIndexOf(true) === i;
+    go = `<div class="go"><button class="btn" disabled>${i+1}경기 출전 완료됨</button>${last ? `<button class="undo" data-act="undo">${i+1}경기 출전 완료 취소</button>` : ''}</div>`;
+  } else {
+    go = `<div class="go"><button class="btn primary" data-act="done" ${prevOk ? '' : 'disabled'}>${i+1}경기 출전 완료</button>${prevOk ? `<p class="why">현재 ${filled}/${FIELD+1}명 구성</p>` : `<p class="why">${i}경기 출전 완료 후 누를 수 있어요</p>`}</div>`;
+  }
+  return `
+  <div class="pills">${pills}</div>
+  <div class="mh"><h2>${i+1}경기 출전 명단</h2><span class="state ${m.confirmed?'ok':''}">${m.confirmed ? '출전 완료' : '예정'}</span></div>
+  <ul class="lu">${gkRow}${rows}</ul>
+  ${go}
+  <h2>출전 현황</h2>
+  ${S.players.length ? statusTable(false) : '<div class="empty">선수 등록 탭에서 선수를 먼저 등록해 주세요.</div>'}
+  <div class="actions"><button class="btn danger" data-act="reset">오늘 출전 명단 초기화</button></div>`;
+}
+
+function render(){
+  const d = new Date(S.date + 'T00:00:00');
+  $('#dateLbl').textContent = `${S.date.replace(/-/g,'.')} (${'일월화수목금토'[d.getDay()]})`;
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  $('#view').innerHTML = ui.tab === 'reg' ? viewReg() : viewMatch();
+}
+
+/* ===== 동작 ===== */
+function addPlayer(){
+  const inp = $('#nameIn'); const v = inp.value.trim().replace(/\s+/g, ' ');
+  if(!v) return toast('이름을 입력해 주세요');
+  if(S.players.length >= MAX) return toast(`최대 ${MAX}명까지 등록할 수 있어요`);
+  if(S.players.some(p => p.name === v)) return toast('이미 등록된 이름입니다');
+  S.players.push({id:'p'+(++S.seq), name:v, regAt:new Date().toISOString(), seq:S.seq, leftAt:null});
+  commit();
+  const n = $('#nameIn'); if(n) n.focus();
+}
+
+const actions = {
+  add: addPlayer,
+  async rename(el){
+    const p = byId(el.dataset.id); if(!p) return;
+    const v = await inputBox('선수 이름 변경', p.name);
+    if(v === null) return;
+    const nv = v.trim().replace(/\s+/g, ' ');
+    if(!nv) return toast('이름을 입력해 주세요');
+    if(S.players.some(q => q.id !== p.id && q.name === nv)) return toast('이미 등록된 이름입니다');
+    p.name = nv; commit(); toast('이름을 변경했어요');
+  },
+  async leave(){
+    const items = S.players.filter(p => !p.leftAt).map(p => ({id:p.id, label:p.name, sub:`등록 ${hm(p.regAt)}`}));
+    if(!items.length) return toast('퇴장 처리할 선수가 없어요');
+    const id = await pickBox('퇴장할 선수 선택', items, '퇴장하면 이후 모든 경기 명단에서 제외돼요.');
+    if(!id) return; const p = byId(id);
+    if(await confirmBox('선수 퇴장', `${p.name} 선수를 퇴장 처리할까요? 아직 출전 완료하지 않은 경기에서 제외됩니다.`, '퇴장', true)){
+      p.leftAt = new Date().toISOString(); commit(); toast(`${p.name} 선수 퇴장 처리`);
+    }
+  },
+  return(el){ const p = byId(el.dataset.id); if(p){ p.leftAt = null; commit(); toast(`${p.name} 선수 복귀`); } },
+  async newday(){
+    if(await confirmBox('새 경기일 시작', '등록 선수와 모든 출전 명단을 지우고 새로 시작할까요? 지금까지의 출석 기록(엑셀용)은 그대로 보관돼요.', '새로 시작', true)){
+      syncLog(); S = fresh(); ui.match = 0; commit(); toast('새 경기일을 시작했어요');
+    }
+  },
+  sel(el){ ui.match = +el.dataset.i; render(); },
+  async chg(el){
+    const m = S.matches[ui.match], s = +el.dataset.s;
+    const inLine = new Set(m.lineup.filter(Boolean)); if(m.gk) inLine.add(m.gk);
+    const cnt = p => total(p);
+    const items = S.players.filter(p => !p.leftAt && !inLine.has(p.id)).sort((a,b) => cnt(a)-cnt(b) || a.seq-b.seq)
+      .map(p => ({id:p.id, label:p.name, sub:`${cnt(p)}경기 출전 · 등록 ${hm(p.regAt)}`}));
+    if(!items.length) return toast('교체할 수 있는 선수가 없어요');
+    const id = await pickBox('교체할 선수 선택', items, '오늘 등록한 선수 중에서 고르세요.');
+    if(!id) return;
+    m.locks = m.locks.map(x => x === id ? null : x);
+    m.locks[s] = id; commit();
+  },
+  async gk(){
+    const m = S.matches[ui.match];
+    const items = S.players.filter(p => !p.leftAt && p.id !== m.gk).sort((a,b) => gkCount(a)-gkCount(b) || a.seq-b.seq)
+      .map(p => ({id:p.id, label:p.name, sub:`GK ${gkCount(p)}회 · ${total(p)}경기 출전`}));
+    if(!items.length) return toast('선택할 수 있는 선수가 없어요');
+    const id = await pickBox('GK 선택', items);
+    if(!id) return;
+    m.gk = id; m.locks = m.locks.map(x => x === id ? null : x); commit();
+  },
+  async done(){
+    const i = ui.match, m = S.matches[i];
+    if(i > 0 && !S.matches[i-1].confirmed) return;
+    const n = m.lineup.filter(Boolean).length + (m.gk ? 1 : 0);
+    const body = n < FIELD + 1 ? `현재 ${n}명으로 구성되어 있어요(권장 ${FIELD+1}명). 이대로 확정할까요?` : `${i+1}경기 출전 명단을 확정할까요? 확정하면 선수 등록 표에도 출전으로 표시돼요.`;
+    if(await confirmBox(`${i+1}경기 출전 완료`, body, '확정')){
+      m.confirmed = true; commit();
+      if(i < NM - 1){ ui.match = i + 1; render(); }
+      toast(`${i+1}경기 출전 완료`);
+    }
+  },
+  async undo(){
+    const i = ui.match;
+    if(await confirmBox('출전 완료 취소', `${i+1}경기 출전 완료를 취소할까요? 출전 횟수가 되돌려져요.`, '취소하기', true)){
+      const m = S.matches[i]; m.confirmed = false; m.locks = m.lineup.slice(); commit();
+    }
+  },
+  async reset(){
+    if(await confirmBox('명단 초기화', '오늘 출전 명단을 초기화하시겠습니까? 모든 경기의 출전 완료, GK, 변경한 선수가 지워집니다. (등록된 선수는 유지됩니다)', '초기화', true)){
+      S.matches = Array.from({length:NM}, emptyMatch); ui.match = 0; commit(); toast('출전 명단을 초기화했어요');
+    }
+  },
+  xlsx: exportXlsx,
+  import(){ $('#xfile').click(); }
+};
+
+/* ===== 엑셀 ===== */
+function exportXlsx(){
+  if(typeof XLSX === 'undefined') return toast('엑셀 모듈을 불러오지 못했어요. 인터넷 연결을 확인해 주세요');
+  syncLog();
+  const year = S.date.slice(0,4);
+  const dates = Object.keys(LOG).filter(d => d.startsWith(year)).sort();
+  if(!dates.length) return toast('저장할 출석 기록이 아직 없어요');
+  const label = {O:'출전', G:'GK', '':''};
+  const head = ['날짜','이름','등록시각','출전횟수','GK횟수','퇴장시각','1경기','2경기','3경기','4경기','5경기'];
+  const rows = [head];
+  const agg = {};
+  dates.forEach(d => LOG[d].forEach(r => {
+    rows.push([d, r.n, r.r, r.p, r.g, r.l, ...r.m.map(x => label[x] || '')]);
+    const a = agg[r.n] || (agg[r.n] = {days:0, p:0, g:0, last:''});
+    a.days++; a.p += r.p; a.g += r.g; a.last = d;
+  }));
+  const sum = [['이름','출석일수','총 출전','GK 횟수','마지막 출석일']];
+  Object.keys(agg).sort((a,b) => agg[b].days - agg[a].days || a.localeCompare(b,'ko')).forEach(n => sum.push([n, agg[n].days, agg[n].p, agg[n].g, agg[n].last]));
+  const wb = XLSX.utils.book_new();
+  const w1 = XLSX.utils.aoa_to_sheet(rows); w1['!cols'] = [{wch:12},{wch:12},{wch:10},{wch:9},{wch:8},{wch:10},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8}];
+  const w2 = XLSX.utils.aoa_to_sheet(sum); w2['!cols'] = [{wch:12},{wch:10},{wch:9},{wch:9},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, w1, '출석부');
+  XLSX.utils.book_append_sheet(wb, w2, `${year} 출석 요약`);
+  XLSX.writeFile(wb, `화산FC_출석부_${year}.xlsx`);
+  toast('엑셀 파일을 저장했어요');
+}
+function importXlsx(file){
+  if(typeof XLSX === 'undefined') return toast('엑셀 모듈을 불러오지 못했어요');
+  const fr = new FileReader();
+  fr.onload = () => {
+    try{
+      const wb = XLSX.read(fr.result, {type:'array'});
+      const ws = wb.Sheets['출석부'] || wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+      const inv = {'출전':'O','GK':'G'};
+      const got = {};
+      rows.forEach(r => {
+        const d = String(r['날짜']).trim(); const n = String(r['이름']).trim();
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || !n) return;
+        (got[d] = got[d] || []).push({n, r:String(r['등록시각']||''), p:+r['출전횟수']||0, g:+r['GK횟수']||0, l:String(r['퇴장시각']||''),
+          m:[1,2,3,4,5].map(k => inv[String(r[k+'경기']).trim()] || '')});
+      });
+      let add = 0, skip = 0;
+      Object.keys(got).forEach(d => { if(LOG[d]) skip++; else { LOG[d] = got[d]; add++; } });
+      store.set(LOGKEY, LOG); render();
+      toast(add || skip ? `${add}일 불러옴${skip ? ` · ${skip}일은 이미 있어 건너뜀` : ''}` : '불러올 출석 기록이 없어요');
+    }catch(e){ toast('엑셀 파일을 읽지 못했어요'); }
+  };
+  fr.readAsArrayBuffer(file);
+}
+
+/* ===== 이벤트 ===== */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if(t && actions[t.dataset.act] && !t.disabled){ actions[t.dataset.act](t); return; }
+  const tab = e.target.closest('[data-tab]'); if(tab){ ui.tab = tab.dataset.tab; if(ui.tab === 'match'){ const f = S.matches.findIndex(m => !m.confirmed); ui.match = f < 0 ? NM-1 : f; } render(); window.scrollTo(0,0); }
+});
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id === 'nameIn') addPlayer(); });
+document.addEventListener('change', e => { if(e.target.id === 'xfile' && e.target.files[0]){ importXlsx(e.target.files[0]); e.target.value = ''; } });
+
+/* ===== 시작 / 잠금 ===== */
+async function start(){
+  $('#gate').hidden = true; $('#app').hidden = false;
+  const today = ymd(new Date());
+  if(S.date !== today){
+    if(S.players.length){
+      const fresh_ = await confirmBox('새 경기일로 시작할까요?', `저장된 경기일은 ${S.date}입니다. 오늘(${today}) 새 경기일로 시작하면 등록 선수와 명단이 비워지고, 출석 기록은 보관돼요.`, '새로 시작');
+      if(fresh_){ syncLog(); S = fresh(); }
+    } else S.date = today;
+  }
+  ui.match = Math.max(0, S.matches.findIndex(m => !m.confirmed));
+  commit();
+}
+async function boot(){
+  $('#gate').hidden = false;
+  if(!window.crypto || !crypto.subtle){ $('#gateErr').textContent = '보안 연결(https) 주소로 접속해 주세요.'; return; }
+  try{ if(localStorage.getItem(AUTHKEY) === PASS_HASH){ start(); return; } }catch(e){}
+  $('#gateForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const h = await sha($('#pw').value);
+    if(h === PASS_HASH){ try{ localStorage.setItem(AUTHKEY, h); }catch(e){} start(); }
+    else { $('#gateErr').textContent = '비밀번호가 맞지 않습니다.'; $('#pw').value = ''; }
+  });
+}
+boot();
+</script>
+</body>
+</html>
